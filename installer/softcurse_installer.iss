@@ -61,8 +61,8 @@ Name: "startupicon";     Description: "Launch on &Windows startup";    GroupDesc
 ; Main executable (built with PyInstaller)
 Source: "..\dist\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
-; Bundled ffmpeg (optional — include if present)
-Source: "..\ffmpeg\ffmpeg.exe";  DestDir: "{app}\ffmpeg"; Flags: ignoreversion skipifsourcedoesntexist
+; Trimming and conversion require the bundled executable.
+Source: "..\ffmpeg\ffmpeg.exe";  DestDir: "{app}\ffmpeg"; Flags: ignoreversion
 
 ; README
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme

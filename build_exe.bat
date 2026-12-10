@@ -24,6 +24,9 @@ set HIDDEN=--hidden-import=yt_dlp --hidden-import=mutagen --hidden-import=PIL
 set HIDDEN=%HIDDEN% --hidden-import=pygame --hidden-import=pystray --hidden-import=plyer
 
 echo  [*] Building executable...
+rem Some Python distributions ship a certificate policy file alongside ssl.py.
+set "SSL_DATA="
+for /f "delims=" %%P in ('%PYTHON_CMD% -c "import pathlib,ssl; print(pathlib.Path(ssl.__file__).with_name('codex-rejected-cas.pem'))"') do if exist "%%P" set SSL_DATA=--add-data "%%P;."
 %PYTHON_CMD% tools\generate_version_info.py
 if errorlevel 1 (
     echo  [ERROR] Version metadata generation failed.
@@ -35,6 +38,7 @@ if errorlevel 1 (
     --icon "assets\yt.ico" ^
     --add-data "assets;assets" ^
     --add-data "VERSION;." ^
+    %SSL_DATA% ^
     --version-file "build\version_info.txt" ^
     --clean --noconfirm ^
     %HIDDEN% main.py

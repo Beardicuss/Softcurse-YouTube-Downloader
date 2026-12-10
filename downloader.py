@@ -309,6 +309,10 @@ class Downloader:
             merge_fmt   = "mp4"
 
         tmpl   = (filename_template or "%(title)s").strip()
+        if using_clip:
+            start_label = (t_start or "00:00:00").replace(":", "-")
+            end_label = (t_end or "end").replace(":", "-")
+            tmpl += f" [%(id)s {start_label} to {end_label}]"
         outtmpl = os.path.join(output_folder, tmpl + ".%(ext)s")
 
         def ydl_hook(d):
@@ -343,7 +347,6 @@ class Downloader:
             elif status == "error":
                 log(f"❌ Error: {filename}")
 
-        ffmpeg_dir = os.path.dirname(ffmpeg) if ffmpeg != "ffmpeg" else None
         downloaded_files = set()
 
         def postprocessor_hook(data):
@@ -372,8 +375,8 @@ class Downloader:
             # thumbnail behind and return control as though the media existed.
             "ignoreerrors":  False,
         }
-        if ffmpeg_dir:
-            ydl_opts["ffmpeg_location"] = ffmpeg_dir
+        if ffmpeg != "ffmpeg":
+            ydl_opts["ffmpeg_location"] = ffmpeg
         if merge_fmt:
             ydl_opts["merge_output_format"] = merge_fmt
 
@@ -390,11 +393,19 @@ class Downloader:
             ydl_opts["force_keyframes_at_cuts"] = True
 
         # ── Run download ──────────────────────────────────────────────────────
+        ffmpeg_location = None
+        ffmpeg_token = None
         try:
             if cancel_event.is_set():
                 if on_cancel: on_cancel()
                 return
             log("🔍 Fetching info...")
+            if ffmpeg != "ffmpeg":
+                from yt_dlp.postprocessor.ffmpeg import FFmpegPostProcessor
+
+                # Match yt-dlp's CLI setup for range probes made without a YoutubeDL instance.
+                ffmpeg_location = FFmpegPostProcessor._ffmpeg_location
+                ffmpeg_token = ffmpeg_location.set(ffmpeg)
             with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                 info = ydl.extract_info(url, download=False)
                 if info is None:
@@ -469,6 +480,9 @@ class Downloader:
                 if on_cancel: on_cancel()
             else:
                 if on_error: on_error(str(e))
+        finally:
+            if ffmpeg_location is not None and ffmpeg_token is not None:
+                ffmpeg_location.reset(ffmpeg_token)
 
     def _write_file_tags(self, paths, tags: dict, log: Callable):
         try:
